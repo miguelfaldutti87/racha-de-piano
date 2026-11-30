@@ -261,6 +261,7 @@ nav button.on{color:var(--acc)}
 <div class="toast" id="toast"></div>
 
 <script>
+const $=id=>document.getElementById(id);
 const MIN_STREAK = 5;            // minutos mínimos por día para sostener la racha
 const FREE = '__free__';
 let data = {sessions:[], pieces:[], goal:15};
@@ -326,7 +327,6 @@ function fmtMin(sec){const m=Math.round(sec/60); if(m<60) return m+' min'; const
 function mmss(s){return pad(Math.floor(s/60))+':'+pad(s%60)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1800)}
-const $=id=>document.getElementById(id);
 
 /* ---------- cálculos ---------- */
 function byDay(){const m={};data.sessions.forEach(s=>{m[s.date]=(m[s.date]||0)+s.sec});return m}
