@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
 <title>Racha de Piano</title>
 <style>
 :root{
@@ -262,6 +262,8 @@ nav button.on{color:var(--acc)}
 
 <script>
 const $=id=>document.getElementById(id);
+window.addEventListener('error',e=>{try{const m=document.getElementById('aMsg');if(m){m.textContent='Error en la página: '+(e.message||'desconocido');m.className='msg err'}}catch(_){}});
+window.addEventListener('unhandledrejection',e=>{try{const m=document.getElementById('aMsg');if(m){m.textContent='Error: '+((e.reason&&e.reason.message)||e.reason);m.className='msg err'}}catch(_){}});
 const MIN_STREAK = 5;            // minutos mínimos por día para sostener la racha
 const FREE = '__free__';
 let data = {sessions:[], pieces:[], goal:15};
@@ -270,6 +272,7 @@ const KEY = 'racha-piano-v1';
 /* ---------- Supabase ---------- */
 const SB_URL='https://iiibrgsdhyrmzzjwnivf.supabase.co';
 const SB_KEY='sb_publishable_M64Sdp0KlcH9q8ET1LstTA_mveShBKa'; // clave pública: la seguridad la dan las reglas RLS de la base
+if(typeof supabase==='undefined'){document.getElementById('aMsg').textContent='No se cargó la librería de Supabase (supabase.js). Recargá con Ctrl+F5.';document.getElementById('aMsg').className='msg err';throw new Error('supabase.js no cargó');}
 const sb=supabase.createClient(SB_URL,SB_KEY);
 let user=null;
 const mapP=r=>({id:r.id,name:r.name,comp:r.composer||'',bpm:r.bpm,notes:r.notes||''});
