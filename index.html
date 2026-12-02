@@ -273,7 +273,20 @@ const KEY = 'racha-piano-v1';
 const SB_URL='https://iiibrgsdhyrmzzjwnivf.supabase.co';
 const SB_KEY='sb_publishable_M64Sdp0KlcH9q8ET1LstTA_mveShBKa'; // clave pública: la seguridad la dan las reglas RLS de la base
 if(typeof supabase==='undefined'){document.getElementById('aMsg').textContent='No se cargó la librería de Supabase (supabase.js). Recargá con Ctrl+F5.';document.getElementById('aMsg').className='msg err';throw new Error('supabase.js no cargó');}
-const sb=supabase.createClient(SB_URL,SB_KEY);
+/* Sesión persistente: se guarda en localStorage y se replica en IndexedDB para sobrevivir si el navegador limpia uno de los dos */
+const IDB_NAME='racha-auth', IDB_STORE='kv';
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(IDB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(IDB_STORE);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbGet(k){try{const db=await idbOpen();return await new Promise(res=>{const q=db.transaction(IDB_STORE).objectStore(IDB_STORE).get(k);q.onsuccess=()=>res(q.result==null?null:q.result);q.onerror=()=>res(null)})}catch(e){return null}}
+async function idbSet(k,v){try{const db=await idbOpen();await new Promise(res=>{const t=db.transaction(IDB_STORE,'readwrite');t.objectStore(IDB_STORE).put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();t.onabort=()=>res()})}catch(e){}}
+async function idbDel(k){try{const db=await idbOpen();await new Promise(res=>{const t=db.transaction(IDB_STORE,'readwrite');t.objectStore(IDB_STORE).delete(k);t.oncomplete=()=>res();t.onerror=()=>res();t.onabort=()=>res()})}catch(e){}}
+const authStorage={
+  async getItem(k){let v=null;try{v=localStorage.getItem(k)}catch(e){} if(v==null){v=await idbGet(k);if(v!=null){try{localStorage.setItem(k,v)}catch(e){}}} return v},
+  async setItem(k,v){try{localStorage.setItem(k,v)}catch(e){} await idbSet(k,v)},
+  async removeItem(k){try{localStorage.removeItem(k)}catch(e){} await idbDel(k)}
+};
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storage:authStorage}});
+try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&user){ try{ sb.auth.startAutoRefresh(); sb.auth.getSession(); }catch(e){} } });
 let user=null;
 const mapP=r=>({id:r.id,name:r.name,comp:r.composer||'',bpm:r.bpm,notes:r.notes||''});
 const mapS=r=>({id:r.id,date:r.practice_date,sec:r.seconds,piece:r.piece_id||FREE,ts:Date.parse(r.created_at)});
