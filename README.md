@@ -7,3 +7,12 @@ App web (PWA) para registrar la práctica de piano y mantener una racha diaria.
 - Hosting: Netlify, publicando la raíz del repositorio (sin comando de build).
 
 El registro de cuentas está restringido por una lista de emails autorizados (`public.allowed_emails`) en la base.
+
+## Partituras
+
+Cada pieza puede tener una partitura, guardada en el bucket privado `scores` de Supabase Storage (cada usuario solo accede a su carpeta `<user_id>/`).
+
+- **MusicXML** (`.musicxml`, `.xml` o `.mxl` comprimido): se dibuja con [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/) y un cursor avanza al tempo y compás del metrónomo, con un compás de entrada y la opción de empezar desde cualquier compás. Los archivos de MuseScore (`.mscz`) hay que exportarlos antes: Archivo → Exportar → MusicXML.
+- **PDF**: se muestra con [PDF.js](https://mozilla.github.io/pdf.js/) para leer, con el metrónomo a mano (un PDF no tiene notas que seguir).
+
+Las librerías están copiadas en `vendor/` (sin CDN) y se cargan solo al abrir una partitura.
