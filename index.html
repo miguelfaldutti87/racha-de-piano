@@ -716,6 +716,8 @@ function click(t,accent){
 }
 function sched(){
   const n=sigParts().n;
+  /* Si el audio estuvo frenado (app en segundo plano), saltear los tiempos perdidos sin perder el compás */
+  if(nextT<actx.currentTime){ const step=60/bpm, miss=Math.ceil((actx.currentTime+.05-nextT)/step); nextT+=miss*step; beatN+=miss; }
   while(nextT<actx.currentTime+.12){
     const idx=beatN%n; click(nextT,idx===0);
     if(metListener) metListener(nextT,beatN);
@@ -727,8 +729,23 @@ function sched(){
 function metStart(){
   actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended')actx.resume();
   metOn=true; beatN=0; nextT=actx.currentTime+.1; clearInterval(metInt); metInt=setInterval(sched,25); sched(); $('bMet').textContent='⏹ Detener';
+  lockOn();
 }
-function metStop(){ metOn=false; clearInterval(metInt); $('bMet').textContent='▶ Metrónomo'; lightBeat(-1); }
+function metStop(){ metOn=false; clearInterval(metInt); $('bMet').textContent='▶ Metrónomo'; lightBeat(-1); lockOff(); }
+/* Pantalla encendida mientras suena el metrónomo: el iPhone no se bloquea por inactividad (iOS 18.4 o más nuevo en la app instalada) */
+let metLock=null;
+async function lockOn(){
+  try{
+    if(!navigator.wakeLock||metLock||document.visibilityState!=='visible') return;
+    const l=await navigator.wakeLock.request('screen');
+    if(!metOn){ l.release(); return; }
+    metLock=l; l.addEventListener('release',()=>{ if(metLock===l) metLock=null; });
+  }catch(e){}
+}
+function lockOff(){ try{ if(metLock){ const l=metLock; metLock=null; l.release(); } }catch(e){} }
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&metOn){ try{ if(actx&&actx.state!=='running') actx.resume(); }catch(e){} lockOn(); }
+});
 function metToggle(){
   try{
     if(metOn){ if(SV.playing) svStop(); else metStop(); return }
@@ -867,14 +884,12 @@ async function svPlay(){
   SV.clicks=[]; SV.playing=true; svPlayLabel();
   metListener=(t,k)=>{ SV.clicks.push({t,k}); };
   try{ metStart(); }catch(e){ svStop(); toast('No se pudo iniciar el audio'); return; }
-  try{ if(navigator.wakeLock) SV.lock=await navigator.wakeLock.request('screen'); }catch(e){}
   cancelAnimationFrame(SV.raf); SV.raf=requestAnimationFrame(svLoop);
 }
 function svStop(){
   if(!SV.playing) return;
   SV.playing=false; metListener=null; cancelAnimationFrame(SV.raf); metStop();
   svPlayLabel();
-  try{ if(SV.lock){SV.lock.release();SV.lock=null} }catch(e){}
   if(SV.osmd&&SV.entries[SV.idx]) $('svFrom').value=SV.osmd.Sheet.SourceMeasures[SV.entries[SV.idx].m].MeasureNumber;
 }
 function svPos(now){
