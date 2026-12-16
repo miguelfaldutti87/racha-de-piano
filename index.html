@@ -93,7 +93,7 @@ nav button.on{color:var(--acc)}
 .modal.on{display:flex}
 .sheet{background:var(--card);border-radius:22px 22px 0 0;padding:22px;width:100%;max-width:480px;max-height:88vh;overflow:auto}
 .sheet h3{margin-bottom:6px}
-.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--ok);color:#06240f;font-weight:700;padding:10px 18px;border-radius:999px;z-index:30;opacity:0;pointer-events:none;transition:opacity .3s}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--ok);color:#06240f;font-weight:700;padding:10px 18px;border-radius:18px;z-index:60;max-width:calc(100% - 32px);width:max-content;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s}
 .toast.on{opacity:1}
 .auth{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;align-items:center;justify-content:center;padding:24px;overflow:auto}
 .auth.on{display:flex}
@@ -104,7 +104,24 @@ nav button.on{color:var(--acc)}
 .tabs button.on{background:var(--card2);color:var(--txt);border-color:var(--acc)}
 .msg{font-size:13px;margin-top:12px;min-height:18px}
 .msg.err{color:#fda4af}.msg.okm{color:var(--ok)}
+.auth .lnk{background:none;border:none;color:var(--acc);font-size:13px;padding:0;margin-top:14px;text-decoration:underline;cursor:pointer;width:auto}
 .empty{text-align:center;color:var(--mut);padding:18px 0;font-size:14px}
+/* partituras */
+.scorebox{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:8px;word-break:break-word}
+.sv{position:fixed;inset:0;background:var(--bg);z-index:40;display:none;flex-direction:column}
+.sv.on{display:flex}
+.sv-top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;border-bottom:1px solid var(--line)}
+.sv-top b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.sv-top button{padding:8px 12px;font-size:14px}
+.sv-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px;position:relative}
+.sv-paper{background:#fff;border-radius:10px;overflow:hidden}
+#svPdf canvas{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;border-radius:6px}
+.sv-bar{border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card)}
+.sv-bar .row{gap:8px}
+.sv-bar button{padding:10px 0}
+.sv-bar input{padding:9px 8px;text-align:center}
+.sv-st{font-size:12px;color:var(--mut);text-align:center;min-height:16px;margin-top:6px}
+.sv-bar .beats{margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -115,6 +132,13 @@ nav button.on{color:var(--acc)}
     <label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" required>
     <label for="aPass">Contraseña (mínimo 8 caracteres)</label><input id="aPass" type="password" minlength="8" autocomplete="current-password" required>
     <button class="pri full" id="aBtn" type="submit" style="margin-top:16px">Ingresar</button>
+    <button class="lnk" id="aForgot" type="button">¿Olvidaste tu contraseña?</button>
+  </form>
+  <form id="newPassForm" style="display:none" autocomplete="on">
+    <div class="mut small" style="margin-top:8px">Elegí tu contraseña nueva.</div>
+    <label for="aNew">Contraseña nueva (mínimo 8 caracteres)</label><input id="aNew" type="password" minlength="8" autocomplete="new-password" required>
+    <label for="aNew2">Repetila</label><input id="aNew2" type="password" minlength="8" autocomplete="new-password" required>
+    <button class="pri full" id="aNewBtn" type="submit" style="margin-top:16px">Guardar contraseña</button>
   </form>
   <div class="msg" id="aMsg"></div>
 </div></div>
@@ -170,6 +194,7 @@ nav button.on{color:var(--acc)}
       <div class="card">
         <h2>Pieza</h2>
         <select id="pieceSel"></select>
+        <button class="ghost full" id="bScore" style="margin-top:10px;display:none" onclick="openScore($('pieceSel').value)">🎼 Abrir partitura</button>
         <div class="clock" id="clock">00:00</div>
         <div class="ctl">
           <button class="pri" id="bStart" onclick="timerToggle()">▶ Iniciar</button>
@@ -187,7 +212,7 @@ nav button.on{color:var(--acc)}
         </div>
         <input type="range" id="bpmR" min="30" max="220" value="80" style="margin-top:12px">
         <div class="row" style="margin-top:12px">
-          <select id="sig" style="flex:1"><option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/8</option></select>
+          <select id="sig" style="flex:1"><option value="2/4">2/4</option><option value="3/4">3/4</option><option value="4/4" selected>4/4</option><option value="6/8">6/8</option></select>
           <button id="bMet" class="pri" style="flex:1" onclick="metToggle()">▶ Metrónomo</button>
         </div>
         <button class="ghost full" style="margin-top:10px" onclick="saveTempo()">Guardar este tempo en la pieza</button>
@@ -223,6 +248,11 @@ nav button.on{color:var(--acc)}
         <div class="small mut" style="margin-bottom:10px">Tus datos se guardan en tu cuenta y se sincronizan entre dispositivos. Copiá una copia de seguridad, o importá el respaldo de la versión anterior pegando su texto (se suma a lo que ya tenés).</div>
         <div class="row"><button class="ghost" style="flex:1" onclick="exportData()">Copiar respaldo</button><button class="ghost" style="flex:1" onclick="openImport()">Importar</button></div>
       </div>
+      <div class="card">
+        <h2>Cuenta</h2>
+        <div class="small mut" style="margin-bottom:10px" id="accEmail"></div>
+        <button class="ghost full" id="bChPass" onclick="openPass()">Cambiar contraseña</button>
+      </div>
     </section>
   </main>
 
@@ -249,14 +279,57 @@ nav button.on{color:var(--acc)}
   <label>Compositor</label><input id="pComp" placeholder="Ej: Beethoven">
   <label>Tempo de trabajo (BPM)</label><input type="number" id="pBpm" min="30" max="220" placeholder="Opcional">
   <label>Notas</label><textarea id="pNotes" rows="3" placeholder="Compases difíciles, digitación…"></textarea>
-  <div class="ctl"><button class="danger" id="pDel" onclick="pieceDelete()">Eliminar</button><button class="ghost" onclick="closeM('mPiece')">Cancelar</button><button class="pri" onclick="pieceSave()">Guardar</button></div>
+  <label>Partitura</label>
+  <div class="scorebox" id="pScoreInfo">Sin partitura</div>
+  <div class="row"><button class="ghost" style="flex:1" type="button" onclick="$('pFile').click()">Elegir archivo…</button><button class="ghost" style="flex:1" type="button" id="pScoreRm" onclick="scoreMarkRemove()">Quitar</button></div>
+  <input type="file" id="pFile" style="display:none">
+  <div class="small mut" style="margin-top:8px">PDF para leerla, o MusicXML (.musicxml, .mxl o .xml) para seguirla con el metrónomo. Desde MuseScore: Archivo → Exportar → MusicXML.</div>
+  <div class="ctl"><button class="danger" id="pDel" onclick="pieceDelete()">Eliminar</button><button class="ghost" onclick="closeM('mPiece')">Cancelar</button><button class="pri" id="pSave" onclick="pieceSave()">Guardar</button></div>
 </div></div>
 
+<div class="modal" id="mPass"><div class="sheet">
+  <h3>Cambiar contraseña</h3>
+  <form id="chPassForm" autocomplete="on">
+    <label for="cpNew">Contraseña nueva (mínimo 8 caracteres)</label><input id="cpNew" type="password" minlength="8" autocomplete="new-password" required>
+    <label for="cpNew2">Repetila</label><input id="cpNew2" type="password" minlength="8" autocomplete="new-password" required>
+    <div class="msg" id="cpMsg"></div>
+    <div class="ctl"><button class="ghost" type="button" onclick="closeM('mPass')">Cancelar</button><button class="pri" id="cpBtn" type="submit">Guardar</button></div>
+  </form>
+</div></div>
 <div class="modal" id="mImport"><div class="sheet">
   <h3>Importar respaldo</h3>
   <label>Pegá aquí el texto del respaldo (se agrega a tus datos actuales)</label><textarea id="impTxt" rows="6"></textarea>
   <div class="ctl"><button class="ghost" onclick="closeM('mImport')">Cancelar</button><button class="pri" onclick="importData()">Importar</button></div>
 </div></div>
+
+<!-- visor de partitura -->
+<div class="sv" id="scoreV">
+  <div class="sv-top">
+    <button class="ghost" onclick="closeScore()">✕</button>
+    <b id="svTitle"></b>
+    <button class="ghost" onclick="svZoom(-1)">A−</button>
+    <button class="ghost" onclick="svZoom(1)">A+</button>
+  </div>
+  <div class="sv-body" id="svBody">
+    <div class="sv-paper" id="svOsmd"></div>
+    <div id="svPdf"></div>
+    <div class="empty" id="svMsg"></div>
+  </div>
+  <div class="sv-bar" id="svBar" style="display:none">
+    <div class="beats" id="svBeats"></div>
+    <div class="row">
+      <button style="width:44px;font-size:20px" onclick="bpmAdd(-1)">−</button>
+      <div style="flex:1;text-align:center"><b id="svBpm" style="font-size:22px">80</b> <span class="small mut">BPM</span><div class="small mut" id="svSig"></div></div>
+      <button style="width:44px;font-size:20px" onclick="bpmAdd(1)">+</button>
+      <div style="width:84px" id="svFromBox"><div class="small mut" style="text-align:center">Desde compás</div><input id="svFrom" type="number" inputmode="numeric" min="0" value="1"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" style="width:52px" id="svRew" onclick="svRewind()" title="Volver al inicio">⏮</button>
+      <button class="pri" style="flex:1" id="svPlay" onclick="svPlayToggle()">▶ Seguir con metrónomo</button>
+    </div>
+    <div class="sv-st" id="svSt"></div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -288,7 +361,7 @@ const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefr
 try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&user){ try{ sb.auth.startAutoRefresh(); sb.auth.getSession(); }catch(e){} } });
 let user=null;
-const mapP=r=>({id:r.id,name:r.name,comp:r.composer||'',bpm:r.bpm,notes:r.notes||''});
+const mapP=r=>({id:r.id,name:r.name,comp:r.composer||'',bpm:r.bpm,notes:r.notes||'',scorePath:r.score_path||null,scoreName:r.score_name||'',scoreKind:r.score_kind||null});
 const mapS=r=>({id:r.id,date:r.practice_date,sec:r.seconds,piece:r.piece_id||FREE,ts:Date.parse(r.created_at)});
 async function loadAll(){
   const [p,g]=await Promise.all([
@@ -320,11 +393,62 @@ $('authForm').addEventListener('submit',async ev=>{
   }
   $('aBtn').disabled=false;
 });
+/* Recuperar contraseña: mail con link que vuelve a esta misma página con los datos de la sesión en el # */
+let recovering=false;
+$('aForgot').addEventListener('click',async()=>{
+  const email=$('aEmail').value.trim();
+  if(!email||!$('aEmail').checkValidity()){ setMsg('Escribí tu email arriba y tocá de nuevo.','err'); $('aEmail').focus(); return; }
+  $('aForgot').disabled=true; setMsg('Enviando…');
+  try{
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    if(error) throw error;
+    setMsg('Listo. Si ese email tiene cuenta, te llega un correo con un link para elegir una contraseña nueva. Abrilo en este mismo navegador.','okm');
+  }catch(e){
+    const m=e.message||'';
+    setMsg(/rate limit|security purposes|too many/i.test(m)?'Ya se pidió un correo hace poco. Esperá un rato y probá de nuevo.':'No se pudo enviar el correo: '+m,'err');
+  }
+  $('aForgot').disabled=false;
+});
+function readRecoveryHash(){
+  if(!location.hash||location.hash.length<2) return null;
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('error_code')||h.get('error')) return {err:h.get('error_code')||h.get('error')};
+  if(h.get('type')==='recovery'&&h.get('access_token')&&h.get('refresh_token')) return {at:h.get('access_token'),rt:h.get('refresh_token')};
+  return null;
+}
+function showNewPass(on){
+  $('authForm').style.display=on?'none':''; $('newPassForm').style.display=on?'':'none';
+  if(on){ setMsg(''); setTimeout(()=>$('aNew').focus(),50); }
+}
+async function startRecovery(rec){
+  history.replaceState(null,'',location.pathname+location.search);
+  if(rec.err){ setMsg(/expired|invalid|access_denied/i.test(rec.err)?'El link venció o ya se usó. Pedí otro con "¿Olvidaste tu contraseña?".':'No se pudo usar el link ('+rec.err+'). Pedí otro.','err'); return false; }
+  const {error}=await sb.auth.setSession({access_token:rec.at,refresh_token:rec.rt});
+  if(error){ setMsg('El link venció o ya se usó. Pedí otro con "¿Olvidaste tu contraseña?".','err'); return false; }
+  recovering=true; showNewPass(true); return true;
+}
+$('newPassForm').addEventListener('submit',async ev=>{
+  ev.preventDefault(); const p1=$('aNew').value, p2=$('aNew2').value;
+  if(p1.length<8){ setMsg('Tiene que tener al menos 8 caracteres.','err'); return; }
+  if(p1!==p2){ setMsg('Las dos contraseñas no coinciden.','err'); return; }
+  $('aNewBtn').disabled=true; setMsg('Guardando…');
+  try{
+    const {error}=await sb.auth.updateUser({password:p1});
+    if(error) throw error;
+    recovering=false; $('aNew').value=''; $('aNew2').value=''; showNewPass(false); setMsg('');
+    const {data:{session}}=await sb.auth.getSession(); await onSession(session);
+    toast('Contraseña actualizada');
+  }catch(e){
+    const m=e.message||'';
+    setMsg(/different from the old/i.test(m)?'Tiene que ser distinta de la anterior.':/session|jwt|expired/i.test(m)?'El link venció. Pedí otro con "¿Olvidaste tu contraseña?".':'No se pudo guardar: '+m,'err');
+  }
+  $('aNewBtn').disabled=false;
+});
 async function onSession(sess){
   if(sess&&sess.user){
     user=sess.user;
     try{ await loadAll(); }catch(e){ dbErr(e); data={sessions:[],pieces:[],goal:15}; }
-    $('auth').classList.remove('on'); $('app').style.display=''; $('aPass').value=''; render();
+    $('auth').classList.remove('on'); $('app').style.display=''; $('aPass').value=''; $('accEmail').textContent='Ingresaste como '+(user.email||''); render();
   }else{
     user=null; data={sessions:[],pieces:[],goal:15}; timerReset();
     $('app').style.display='none'; $('auth').classList.add('on'); go('home');
@@ -342,7 +466,8 @@ function parseKey(k){const [y,m,d]=k.split('-').map(Number);return new Date(y,m-
 function fmtMin(sec){const m=Math.round(sec/60); if(m<60) return m+' min'; const h=Math.floor(m/60); return h+' h '+(m%60?pad(m%60)+' min':'');}
 function mmss(s){return pad(Math.floor(s/60))+':'+pad(s%60)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),1800)}
+let toastT=null;
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),Math.max(1800,String(t).length*55))}
 
 /* ---------- cálculos ---------- */
 function byDay(){const m={};data.sessions.forEach(s=>{m[s.date]=(m[s.date]||0)+s.sec});return m}
@@ -391,14 +516,16 @@ function pieceName(id){const p=data.pieces.find(x=>x.id===id);return p?p.name:'P
 function renderPieceSelects(){
   const opts='<option value="'+FREE+'">Práctica libre</option>'+data.pieces.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
   ['pieceSel','mPieceSel'].forEach(id=>{const e=$(id),v=e.value;e.innerHTML=opts;if([...e.options].some(o=>o.value===v))e.value=v});
+  updScoreBtn();
 }
+function updScoreBtn(){const p=data.pieces.find(x=>x.id===$('pieceSel').value);$('bScore').style.display=p&&p.scorePath?'':'none'}
 function pieceTotals(){const t={};data.sessions.forEach(s=>{if(s.piece!==FREE)t[s.piece]=(t[s.piece]||0)+s.sec});return t}
 function renderPieces(){
   const t=pieceTotals(); const list=[...data.pieces].sort((a,b)=>(t[b.id]||0)-(t[a.id]||0));
   $('pieceList').innerHTML=list.length?list.map((p,i)=>`
     <div class="item" onclick="openPiece('${p.id}')" style="cursor:pointer">
       <div class="rank ${i<3?'r'+(i+1):''}">${i+1}</div>
-      <div class="grow"><b>${esc(p.name)}</b><span class="small mut">${esc(p.comp||'Sin compositor')}${p.bpm?' · ♩='+p.bpm:''}</span>${p.notes?`<span class="small mut" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📝 ${esc(p.notes)}</span>`:''}</div>
+      <div class="grow"><b>${p.scorePath?'🎼 ':''}${esc(p.name)}</b><span class="small mut">${esc(p.comp||'Sin compositor')}${p.bpm?' · ♩='+p.bpm:''}</span>${p.notes?`<span class="small mut" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📝 ${esc(p.notes)}</span>`:''}</div>
       <div class="small" style="text-align:right">${fmtMin(t[p.id]||0)}</div>
     </div>`).join(''):'<div class="empty">Todavía no agregaste piezas.<br>Tocá “Nueva” para crear la primera.</div>';
 }
@@ -469,33 +596,95 @@ function openPiece(id){
   editId=id||null; const p=id?data.pieces.find(x=>x.id===id):null;
   $('pTitle').textContent=p?'Editar pieza':'Nueva pieza';
   $('pName').value=p?p.name:''; $('pComp').value=p?p.comp||'':''; $('pBpm').value=p&&p.bpm?p.bpm:''; $('pNotes').value=p?p.notes||'':'';
-  $('pDel').style.display=p?'':'none'; $('mPiece').classList.add('on');
+  $('pDel').style.display=p?'':'none'; scorePending=null; scoreRemove=false; $('pFile').value=''; renderScoreInfo(); $('mPiece').classList.add('on');
+}
+/* ---------- partitura de la pieza (subida) ---------- */
+const SCORE_MAX=20*1024*1024;
+const SCORE_MIME={pdf:'application/pdf',musicxml:'application/vnd.recordare.musicxml+xml',mxl:'application/vnd.recordare.musicxml'};
+let scorePending=null, scoreRemove=false;
+function renderScoreInfo(){
+  const p=editId?data.pieces.find(x=>x.id===editId):null;
+  let t;
+  if(scorePending) t='Se subirá al guardar: '+esc(scorePending.file.name);
+  else if(p&&p.scorePath&&!scoreRemove) t=(p.scoreKind==='pdf'?'📄 ':'🎼 ')+esc(p.scoreName||'partitura')+(p.scoreKind==='pdf'?' <span class="mut">(PDF, solo lectura)</span>':' <span class="mut">(sigue al metrónomo)</span>');
+  else if(p&&p.scorePath&&scoreRemove) t='Se quitará al guardar';
+  else t='<span class="mut">Sin partitura</span>';
+  $('pScoreInfo').innerHTML=t;
+  $('pScoreRm').disabled=!(scorePending||(p&&p.scorePath&&!scoreRemove));
+}
+function scoreMarkRemove(){ if(scorePending){scorePending=null;$('pFile').value=''} else scoreRemove=true; renderScoreInfo(); }
+async function scoreKindOf(file){
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  if(ext==='mscz'||ext==='mscx') throw new Error('MuseScore guarda en su propio formato. Exportala desde MuseScore con Archivo → Exportar → MusicXML (.mxl o .musicxml).');
+  const head=new Uint8Array(await file.slice(0,512).arrayBuffer());
+  const txt=new TextDecoder('utf-8').decode(head).replace(/^﻿/,'').trimStart();
+  if(head[0]===0x25&&head[1]===0x50&&head[2]===0x44&&head[3]===0x46) return 'pdf';           // %PDF
+  if(head[0]===0x50&&head[1]===0x4B) return 'mxl';                                           // ZIP (MusicXML comprimido)
+  if(txt.startsWith('<')&&/score-(partwise|timewise)|<\?xml|<!DOCTYPE/i.test(txt)) return 'musicxml';
+  throw new Error('Formato no reconocido. Usá PDF o MusicXML (.musicxml, .mxl o .xml).');
+}
+$('pFile').addEventListener('change',async()=>{
+  const f=$('pFile').files[0]; if(!f) return;
+  try{
+    if(f.size>SCORE_MAX) throw new Error('El archivo pesa más de 20 MB.');
+    const kind=await scoreKindOf(f);
+    scorePending={file:f,kind}; scoreRemove=false; renderScoreInfo();
+  }catch(e){ $('pFile').value=''; toast(e.message); }
+});
+function safeName(n){return n.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w.\-]+/g,'_').slice(-80)||'partitura'}
+async function applyScoreChanges(piece){
+  const old=piece.scorePath;
+  if(scorePending){
+    const {file,kind}=scorePending;
+    const path=`${user.id}/${piece.id}/${Date.now()}-${safeName(file.name)}`;
+    // se manda el contenido crudo con el tipo correcto (iPhone suele no informar tipo para .mxl/.musicxml)
+    const up=await sb.storage.from('scores').upload(path,await file.arrayBuffer(),{contentType:SCORE_MIME[kind],upsert:false});
+    if(up.error) throw up.error;
+    const {data:r,error}=await sb.from('pieces').update({score_path:path,score_name:file.name.slice(0,200),score_kind:kind}).eq('id',piece.id).select().single();
+    if(error){ await sb.storage.from('scores').remove([path]); throw error; }
+    Object.assign(piece,mapP(r));
+    if(old) await sb.storage.from('scores').remove([old]);
+    scoreCache.delete(old);
+  }else if(scoreRemove&&old){
+    const {data:r,error}=await sb.from('pieces').update({score_path:null,score_name:null,score_kind:null}).eq('id',piece.id).select().single();
+    if(error) throw error;
+    Object.assign(piece,mapP(r));
+    await sb.storage.from('scores').remove([old]); scoreCache.delete(old);
+  }
+  scorePending=null; scoreRemove=false;
 }
 async function pieceSave(){
   const name=$('pName').value.trim(); if(!name){toast('Poné un título');return}
   let bpmV=parseInt($('pBpm').value,10)||null; if(bpmV&&(bpmV<30||bpmV>220)){toast('El tempo debe estar entre 30 y 220');return}
   const row={name,composer:$('pComp').value.trim(),bpm:bpmV,notes:$('pNotes').value.trim()};
-  if(editId){
-    const {data:r,error}=await sb.from('pieces').update(row).eq('id',editId).select().single();
-    if(error){dbErr(error);return}
-    Object.assign(data.pieces.find(x=>x.id===editId),mapP(r));
-  }else{
-    const {data:r,error}=await sb.from('pieces').insert(row).select().single();
-    if(error){dbErr(error);return}
-    data.pieces.push(mapP(r));
-  }
-  closeM('mPiece'); render();
+  const btn=$('pSave'); btn.disabled=true; btn.textContent=scorePending?'Subiendo…':'Guardando…';
+  try{
+    let piece;
+    if(editId){
+      const {data:r,error}=await sb.from('pieces').update(row).eq('id',editId).select().single();
+      if(error){dbErr(error);return}
+      piece=data.pieces.find(x=>x.id===editId); Object.assign(piece,mapP(r));
+    }else{
+      const {data:r,error}=await sb.from('pieces').insert(row).select().single();
+      if(error){dbErr(error);return}
+      piece=mapP(r); data.pieces.push(piece); editId=piece.id;
+    }
+    try{ await applyScoreChanges(piece); }catch(e){ render(); dbErr(e); renderScoreInfo(); return; }
+    closeM('mPiece'); render();
+  }finally{ btn.disabled=false; btn.textContent='Guardar'; }
 }
 let delArmed=false;
 async function pieceDelete(){
   if(!delArmed){delArmed=true;$('pDel').textContent='¿Seguro?';setTimeout(()=>{delArmed=false;$('pDel').textContent='Eliminar'},2500);return}
   delArmed=false;$('pDel').textContent='Eliminar';
+  const gone=data.pieces.find(x=>x.id===editId);
   const {error}=await sb.from('pieces').delete().eq('id',editId);
   if(error){dbErr(error);return}
+  if(gone&&gone.scorePath){ try{ await sb.storage.from('scores').remove([gone.scorePath]); }catch(e){} scoreCache.delete(gone.scorePath); }
   data.pieces=data.pieces.filter(x=>x.id!==editId); data.sessions.forEach(s=>{if(s.piece===editId)s.piece=FREE});
   closeM('mPiece'); render();
 }
-$('pieceSel').addEventListener('change',()=>{ const p=data.pieces.find(x=>x.id===$('pieceSel').value); if(p&&p.bpm) setBpm(p.bpm); });
+$('pieceSel').addEventListener('change',()=>{ const p=data.pieces.find(x=>x.id===$('pieceSel').value); if(p&&p.bpm) setBpm(p.bpm); updScoreBtn(); });
 async function saveTempo(){
   const p=data.pieces.find(x=>x.id===$('pieceSel').value);
   if(!p){toast('Elegí una pieza primero');return}
@@ -505,33 +694,213 @@ async function saveTempo(){
 }
 
 /* ---------- metrónomo (Web Audio) ---------- */
-let bpm=80, metOn=false, actx=null, nextT=0, beatN=0, metInt=null;
-function setBpm(v){bpm=Math.max(30,Math.min(220,Math.round(v)));$('bpmV').textContent=bpm;$('bpmR').value=bpm}
+let bpm=80, metOn=false, actx=null, nextT=0, beatN=0, metInt=null, metListener=null;
+function setBpm(v){bpm=Math.max(30,Math.min(220,Math.round(v)));$('bpmV').textContent=bpm;$('bpmR').value=bpm;$('svBpm').textContent=bpm}
 function bpmAdd(n){setBpm(bpm+n)}
 $('bpmR').addEventListener('input',e=>setBpm(+e.target.value));
-function buildBeats(){const n=+$('sig').value;$('beats').innerHTML=Array.from({length:n},()=>'<div class="beat"></div>').join('')}
+function sigParts(){const [n,d]=$('sig').value.split('/').map(Number);return {n:n||4,d:d||4}}
+function setSig(n,d){
+  const v=n+'/'+d, s=$('sig');
+  if(![...s.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=v;o.textContent=v;s.appendChild(o)}
+  s.value=v; beatN=0; buildBeats();
+}
+function buildBeats(){const n=sigParts().n, h=Array.from({length:n},()=>'<div class="beat"></div>').join('');$('beats').innerHTML=h;$('svBeats').innerHTML=h;$('svSig').textContent=$('sig').value}
 $('sig').addEventListener('change',()=>{beatN=0;buildBeats()});
+function lightBeat(idx){[$('beats'),$('svBeats')].forEach(c=>{const bs=c.children;for(let i=0;i<bs.length;i++)bs[i].classList.toggle('on',i===idx)})}
 function click(t,accent){
   const o=actx.createOscillator(),g=actx.createGain();
   o.frequency.value=accent?1500:1000; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(accent?.9:.5,t+.002); g.gain.exponentialRampToValueAtTime(.0001,t+.06);
   o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.07);
 }
 function sched(){
-  const n=+$('sig').value;
+  const n=sigParts().n;
   while(nextT<actx.currentTime+.12){
     const idx=beatN%n; click(nextT,idx===0);
+    if(metListener) metListener(nextT,beatN);
     const delay=Math.max(0,(nextT-actx.currentTime)*1000);
-    setTimeout(()=>{const bs=$('beats').children;for(let i=0;i<bs.length;i++)bs[i].classList.toggle('on',i===idx)},delay);
+    setTimeout(()=>{ if(metOn) lightBeat(idx); },delay);
     nextT+=60/bpm; beatN++;
   }
 }
+function metStart(){
+  actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended')actx.resume();
+  metOn=true; beatN=0; nextT=actx.currentTime+.1; clearInterval(metInt); metInt=setInterval(sched,25); sched(); $('bMet').textContent='⏹ Detener';
+}
+function metStop(){ metOn=false; clearInterval(metInt); $('bMet').textContent='▶ Metrónomo'; lightBeat(-1); }
 function metToggle(){
   try{
-    if(metOn){metOn=false;clearInterval(metInt);$('bMet').textContent='▶ Metrónomo';[...$('beats').children].forEach(b=>b.classList.remove('on'));return}
-    actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended')actx.resume();
-    metOn=true; beatN=0; nextT=actx.currentTime+.05; metInt=setInterval(sched,25); $('bMet').textContent='⏹ Detener';
+    if(metOn){ if(SV.playing) svStop(); else metStop(); return }
+    metStart();
   }catch(e){toast('No se pudo iniciar el audio')}
 }
+/* Momento que se está escuchando ahora en el reloj de audio (descuenta la latencia de salida) */
+function audioNow(){
+  try{ const o=actx.getOutputTimestamp&&actx.getOutputTimestamp(); if(o&&o.contextTime>0&&o.performanceTime>0) return o.contextTime+(performance.now()-o.performanceTime)/1000; }catch(e){}
+  return actx.currentTime-(actx.outputLatency||actx.baseLatency||0);
+}
+
+/* ---------- visor de partitura ---------- */
+const scoreCache=new Map();   // path -> Blob
+let osmdLib=null, pdfLib=null;
+const SV={open:false,piece:null,kind:null,osmd:null,entries:[],endTs:0,idx:0,startIdx:0,playing:false,clicks:[],gridStart:0,beatLen:.25,barLen:1,zoom:1,raf:0,lock:null,pdfDoc:null,gen:0};
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('No se pudo cargar '+src));document.head.appendChild(s)})}
+async function getOsmd(){ if(!osmdLib){ await loadScript('vendor/opensheetmusicdisplay.min.js'); osmdLib=window.opensheetmusicdisplay; } return osmdLib; }
+async function getPdf(){ if(!pdfLib){ pdfLib=await import('./vendor/pdf.min.js'); pdfLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js'; } return pdfLib; }
+async function scoreBlob(path){
+  if(scoreCache.has(path)) return scoreCache.get(path);
+  const {data:b,error}=await sb.storage.from('scores').download(path);
+  if(error) throw error; scoreCache.set(path,b); return b;
+}
+function svMsg(t){$('svMsg').textContent=t||''; $('svMsg').style.display=t?'':'none'}
+function svSt(t){$('svSt').textContent=t||''}
+async function openScore(pieceId){
+  const p=data.pieces.find(x=>x.id===pieceId); if(!p||!p.scorePath) return;
+  const gen=++SV.gen;
+  Object.assign(SV,{open:true,piece:p,kind:p.scoreKind,entries:[],idx:0,startIdx:0,pdfDoc:null});
+  $('svTitle').textContent=p.name; $('svOsmd').innerHTML=''; $('svPdf').innerHTML=''; svMsg('Cargando partitura…'); svSt('');
+  const isPdf=p.scoreKind==='pdf';
+  $('svOsmd').style.display=isPdf?'none':''; $('svBar').style.display=''; $('svFromBox').style.display=isPdf?'none':''; $('svRew').style.display=isPdf?'none':''; $('svFrom').value='';
+  svPlayLabel(); if(isPdf&&p.bpm) setBpm(p.bpm);
+  SV.zoom=+(localStorage.getItem('racha-zoom-'+(isPdf?'pdf':'xml'))||(!isPdf&&innerWidth<600?.75:1));
+  $('scoreV').classList.add('on');
+  try{
+    const blob=await scoreBlob(p.scorePath); if(gen!==SV.gen) return;
+    if(p.scoreKind==='pdf') await svLoadPdf(blob,gen); else await svLoadXml(blob,p,gen);
+    if(gen===SV.gen) svMsg('');
+  }catch(e){ if(gen===SV.gen) svMsg('No se pudo abrir la partitura: '+(e&&e.message?e.message:e)); }
+}
+function closeScore(){ svStop(); SV.gen++; SV.open=false; $('scoreV').classList.remove('on'); if(SV.osmd){try{SV.osmd.clear()}catch(e){}} SV.osmd=null; SV.pdfDoc=null; $('svOsmd').innerHTML=''; $('svPdf').innerHTML=''; }
+function svZoom(dir){
+  SV.zoom=Math.max(.4,Math.min(2.5,Math.round((SV.zoom+dir*.15)*100)/100));
+  localStorage.setItem('racha-zoom-'+(SV.kind==='pdf'?'pdf':'xml'),SV.zoom);
+  if(SV.kind==='pdf') svRenderPdf(); else if(SV.osmd) svRenderXml();
+}
+/* --- PDF: solo lectura, se dibujan todas las páginas --- */
+async function svLoadPdf(blob,gen){
+  const lib=await getPdf();
+  const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;
+  if(gen!==SV.gen) return; SV.pdfDoc=doc; await svRenderPdf();
+}
+async function svRenderPdf(){
+  const doc=SV.pdfDoc, gen=SV.gen; if(!doc) return;
+  const box=$('svPdf'); box.innerHTML='';
+  const w=($('svBody').clientWidth-20)*SV.zoom, dpr=Math.min(window.devicePixelRatio||1,3);
+  box.style.width=Math.max(100,w)+'px';
+  for(let i=1;i<=doc.numPages;i++){
+    const page=await doc.getPage(i); if(gen!==SV.gen||doc!==SV.pdfDoc) return;
+    const vp0=page.getViewport({scale:1}), vp=page.getViewport({scale:w/vp0.width*dpr});
+    const c=document.createElement('canvas'); c.width=Math.floor(vp.width); c.height=Math.floor(vp.height); box.appendChild(c);
+    await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  }
+}
+/* --- MusicXML: OpenSheetMusicDisplay + cursor que avanza con el metrónomo --- */
+async function svLoadXml(blob,p,gen){
+  const lib=await getOsmd();
+  let content;
+  if(p.scoreKind==='mxl'){ const u=new Uint8Array(await blob.arrayBuffer()); let s=''; for(let i=0;i<u.length;i+=8192) s+=String.fromCharCode.apply(null,u.subarray(i,i+8192)); content=s; }
+  else content=await blob.text();
+  if(gen!==SV.gen) return;
+  const o=new lib.OpenSheetMusicDisplay($('svOsmd'),{autoResize:false,backend:'svg',drawTitle:true,drawComposer:true,drawingParameters:'compacttight',followCursor:false,cursorsOptions:[{type:0,color:'#7c5cf0',alpha:.45,follow:false}]});
+  await o.load(content); if(gen!==SV.gen) return;
+  SV.osmd=o;
+  // compases y tiempos de cada posición del cursor (con repeticiones desplegadas)
+  o.render(); o.cursor.show(); o.cursor.reset();
+  const it=o.cursor.Iterator.clone(), entries=[];
+  let guard=0; while(!it.EndReached&&guard++<100000){ entries.push({ts:it.CurrentEnrolledTimestamp.RealValue,m:it.CurrentMeasureIndex}); it.moveToNextVisibleVoiceEntry(false); }
+  SV.endTs=it.CurrentEnrolledTimestamp?it.CurrentEnrolledTimestamp.RealValue:0;
+  SV.entries=entries; SV.idx=0;
+  if(!entries.length) throw new Error('la partitura no tiene notas');
+  // compás y tempo de la partitura
+  const sm=o.Sheet.SourceMeasures, ts=sm[0]&&sm[0].ActiveTimeSignature;
+  if(ts&&ts.Numerator>0&&ts.Denominator>0) setSig(ts.Numerator,ts.Denominator);
+  if(p.bpm) setBpm(p.bpm); else if(o.Sheet.HasBPMInfo&&o.Sheet.DefaultStartTempoInBpm) setBpm(o.Sheet.DefaultStartTempoInBpm);
+  $('svFrom').value=sm.length?sm[0].MeasureNumber:1; $('svFrom').min=sm.length?sm[0].MeasureNumber:0;
+  if(SV.zoom!==1) svRenderXml(); else svScroll(true);
+  svSt('Elegí el tempo y tocá Seguir. Antes de empezar suena un compás de entrada.');
+}
+function svRenderXml(){
+  const o=SV.osmd; if(!o) return;
+  const keep=SV.idx; o.zoom=SV.zoom; o.render(); o.cursor.show(); o.cursor.reset(); SV.idx=0; svGoto(keep,true);
+}
+function svGoto(i,instant){
+  const c=SV.osmd&&SV.osmd.cursor; if(!c) return;
+  i=Math.max(0,Math.min(i,SV.entries.length-1));
+  if(i<SV.idx){ c.reset(); SV.idx=0; }
+  while(SV.idx<i){ c.next(); SV.idx++; }
+  if(c.Hidden) c.show();
+  svScroll(instant);
+}
+function svScroll(instant){
+  const el=SV.osmd&&SV.osmd.cursor&&SV.osmd.cursor.cursorElement, body=$('svBody'); if(!el) return;
+  const r=el.getBoundingClientRect(), b=body.getBoundingClientRect();
+  if(!r.height) return;
+  // mantener el renglón actual en la parte de arriba del visor, con el siguiente a la vista
+  if(r.top<b.top+8||r.bottom>b.bottom-8||r.top>b.top+b.height*.45){
+    body.scrollTo({top:body.scrollTop+(r.top-b.top)-Math.min(40,b.height*.1),behavior:instant?'auto':'smooth'});
+  }
+}
+function svMeasureStartIdx(){
+  const sm=SV.osmd.Sheet.SourceMeasures, want=parseInt($('svFrom').value,10);
+  let mIdx=0; if(!isNaN(want)){ const k=sm.findIndex(m=>m.MeasureNumber===want); if(k>=0) mIdx=k; else if(want>sm[sm.length-1].MeasureNumber) mIdx=sm.length-1; }
+  let i=SV.entries.findIndex(e=>e.m>=mIdx); if(i<0) i=0;
+  $('svFrom').value=sm[SV.entries[i].m].MeasureNumber;
+  return i;
+}
+function svRewind(){ if(!SV.osmd) return; if(SV.playing) svStop(); $('svFrom').value=SV.osmd.Sheet.SourceMeasures[0].MeasureNumber; svGoto(0); svSt(''); }
+function svPlayLabel(){ $('svPlay').textContent=SV.kind==='pdf'?(metOn?'⏹ Detener metrónomo':'▶ Metrónomo'):(SV.playing?'⏸ Detener':'▶ Seguir con metrónomo'); }
+function svPlayToggle(){
+  if(SV.kind==='pdf'){ metToggle(); svPlayLabel(); return; }
+  if(SV.playing) svStop(); else svPlay();
+}
+async function svPlay(){
+  if(!SV.osmd||!SV.entries.length) return;
+  if(metOn) metStop();
+  const {n,d}=sigParts(); SV.beatLen=1/d; SV.barLen=n/d;
+  const startIdx=svMeasureStartIdx(), start=SV.entries[startIdx], startPos=start.ts;
+  const md=SV.osmd.Sheet.SourceMeasures[start.m].Duration.RealValue;
+  // anacrusa: si el compás inicial es más corto, la entrada se alarga para que caiga en su tiempo
+  const pickup=start.m===0&&md<SV.barLen-1e-6;
+  SV.gridStart=pickup?startPos+md-2*SV.barLen:startPos-SV.barLen;
+  SV.startIdx=startIdx; svGoto(startIdx,true);
+  SV.clicks=[]; SV.playing=true; svPlayLabel();
+  metListener=(t,k)=>{ SV.clicks.push({t,k}); };
+  try{ metStart(); }catch(e){ svStop(); toast('No se pudo iniciar el audio'); return; }
+  try{ if(navigator.wakeLock) SV.lock=await navigator.wakeLock.request('screen'); }catch(e){}
+  cancelAnimationFrame(SV.raf); SV.raf=requestAnimationFrame(svLoop);
+}
+function svStop(){
+  if(!SV.playing) return;
+  SV.playing=false; metListener=null; cancelAnimationFrame(SV.raf); metStop();
+  svPlayLabel();
+  try{ if(SV.lock){SV.lock.release();SV.lock=null} }catch(e){}
+  if(SV.osmd&&SV.entries[SV.idx]) $('svFrom').value=SV.osmd.Sheet.SourceMeasures[SV.entries[SV.idx].m].MeasureNumber;
+}
+function svPos(now){
+  const c=SV.clicks;
+  while(c.length>1&&c[1].t<=now) c.shift();
+  if(!c.length||c[0].t>now) return null;
+  let pos=SV.gridStart+(c[0].k+(now-c[0].t)*bpm/60)*SV.beatLen;
+  if(c[1]) pos=Math.min(pos,SV.gridStart+c[1].k*SV.beatLen);
+  return pos;
+}
+function svLoop(){
+  if(!SV.playing) return;
+  const pos=svPos(audioNow()), startPos=SV.entries[SV.startIdx].ts;
+  if(pos!=null){
+    if(pos<startPos-1e-9){
+      svSt('Entrada… '+Math.max(1,Math.ceil((startPos-pos)/SV.beatLen-1e-6)));
+    }else{
+      let i=SV.idx; const E=SV.entries;
+      while(i+1<E.length&&E[i+1].ts<=pos+1e-6) i++;
+      if(i!==SV.idx) svGoto(i);
+      svSt('Compás '+SV.osmd.Sheet.SourceMeasures[E[SV.idx].m].MeasureNumber);
+      if(pos>=Math.max(SV.endTs,E[E.length-1].ts+SV.beatLen)-1e-6){ svStop(); $('svFrom').value=SV.osmd.Sheet.SourceMeasures[0].MeasureNumber; svSt('Fin de la partitura ✔'); return; }
+    }
+  }
+  SV.raf=requestAnimationFrame(svLoop);
+}
+let svResizeT=null;
+window.addEventListener('resize',()=>{ if(!SV.open) return; clearTimeout(svResizeT); svResizeT=setTimeout(()=>{ if(SV.kind==='pdf') svRenderPdf(); else if(SV.osmd&&!SV.playing) svRenderXml(); },300); });
 
 /* ---------- meta diaria ---------- */
 $('goalR').addEventListener('input',e=>{data.goal=+e.target.value;$('goalV').textContent=data.goal+' min'});
@@ -546,6 +915,22 @@ function exportData(){
   try{ navigator.clipboard.writeText(txt).then(()=>toast('Respaldo copiado')).catch(()=>fallbackCopy(txt)); }catch(e){fallbackCopy(txt)}
 }
 function fallbackCopy(txt){ $('impTxt').value=txt; $('mImport').classList.add('on'); toast('Copiá el texto manualmente'); }
+function openPass(){ $('cpNew').value=''; $('cpNew2').value=''; $('cpMsg').textContent=''; $('cpMsg').className='msg'; $('mPass').classList.add('on'); setTimeout(()=>$('cpNew').focus(),50); }
+$('chPassForm').addEventListener('submit',async ev=>{
+  ev.preventDefault(); const p1=$('cpNew').value, p2=$('cpNew2').value, msg=(t,c)=>{$('cpMsg').textContent=t;$('cpMsg').className='msg '+(c||'')};
+  if(p1.length<8) return msg('Tiene que tener al menos 8 caracteres.','err');
+  if(p1!==p2) return msg('Las dos contraseñas no coinciden.','err');
+  $('cpBtn').disabled=true; msg('Guardando…');
+  try{
+    const {error}=await sb.auth.updateUser({password:p1});
+    if(error) throw error;
+    closeM('mPass'); toast('Contraseña actualizada. La próxima vez ingresá con la nueva.');
+  }catch(e){
+    const m=e.message||'';
+    msg(/different from the old/i.test(m)?'Tiene que ser distinta de la anterior.':/reauthenticat/i.test(m)?'Supabase pide confirmar tu identidad para cambiarla. Usá "¿Olvidaste tu contraseña?" desde la pantalla de ingreso.':'No se pudo guardar: '+m,'err');
+  }
+  $('cpBtn').disabled=false;
+});
 function openImport(){ $('impTxt').value=''; $('mImport').classList.add('on'); }
 async function importData(){
   let d;
@@ -568,9 +953,11 @@ async function importData(){
 /* ---------- init ---------- */
 buildBeats(); setBpm(80); tick();
 (async()=>{
-  const {data:{session}}=await sb.auth.getSession(); await onSession(session);
+  const rec=readRecoveryHash();
+  if(!(rec&&await startRecovery(rec))){ const {data:{session}}=await sb.auth.getSession(); await onSession(session); }
   sb.auth.onAuthStateChange((ev,sess)=>{
     setTimeout(()=>{
+      if(recovering) return;
       if(ev==='SIGNED_OUT') onSession(null);
       else if(ev==='SIGNED_IN'&&sess&&(!user||user.id!==sess.user.id)) onSession(sess);
     },0);
