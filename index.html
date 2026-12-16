@@ -104,6 +104,7 @@ nav button.on{color:var(--acc)}
 .tabs button.on{background:var(--card2);color:var(--txt);border-color:var(--acc)}
 .msg{font-size:13px;margin-top:12px;min-height:18px}
 .msg.err{color:#fda4af}.msg.okm{color:var(--ok)}
+.auth .lnk{background:none;border:none;color:var(--acc);font-size:13px;padding:0;margin-top:14px;text-decoration:underline;cursor:pointer;width:auto}
 .empty{text-align:center;color:var(--mut);padding:18px 0;font-size:14px}
 /* partituras */
 .scorebox{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:8px;word-break:break-word}
@@ -131,6 +132,13 @@ nav button.on{color:var(--acc)}
     <label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" required>
     <label for="aPass">Contraseña (mínimo 8 caracteres)</label><input id="aPass" type="password" minlength="8" autocomplete="current-password" required>
     <button class="pri full" id="aBtn" type="submit" style="margin-top:16px">Ingresar</button>
+    <button class="lnk" id="aForgot" type="button">¿Olvidaste tu contraseña?</button>
+  </form>
+  <form id="newPassForm" style="display:none" autocomplete="on">
+    <div class="mut small" style="margin-top:8px">Elegí tu contraseña nueva.</div>
+    <label for="aNew">Contraseña nueva (mínimo 8 caracteres)</label><input id="aNew" type="password" minlength="8" autocomplete="new-password" required>
+    <label for="aNew2">Repetila</label><input id="aNew2" type="password" minlength="8" autocomplete="new-password" required>
+    <button class="pri full" id="aNewBtn" type="submit" style="margin-top:16px">Guardar contraseña</button>
   </form>
   <div class="msg" id="aMsg"></div>
 </div></div>
@@ -370,6 +378,57 @@ $('authForm').addEventListener('submit',async ev=>{
     setMsg(/Invalid login/i.test(m)?'Email o contraseña incorrectos.':/not confirmed/i.test(m)?'Primero confirmá tu correo.':/already registered/i.test(m)?'Ese email ya tiene cuenta. Ingresá.':m,'err');
   }
   $('aBtn').disabled=false;
+});
+/* Recuperar contraseña: mail con link que vuelve a esta misma página con los datos de la sesión en el # */
+let recovering=false;
+$('aForgot').addEventListener('click',async()=>{
+  const email=$('aEmail').value.trim();
+  if(!email||!$('aEmail').checkValidity()){ setMsg('Escribí tu email arriba y tocá de nuevo.','err'); $('aEmail').focus(); return; }
+  $('aForgot').disabled=true; setMsg('Enviando…');
+  try{
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    if(error) throw error;
+    setMsg('Listo. Si ese email tiene cuenta, te llega un correo con un link para elegir una contraseña nueva. Abrilo en este mismo navegador.','okm');
+  }catch(e){
+    const m=e.message||'';
+    setMsg(/rate limit|security purposes|too many/i.test(m)?'Ya se pidió un correo hace poco. Esperá un rato y probá de nuevo.':'No se pudo enviar el correo: '+m,'err');
+  }
+  $('aForgot').disabled=false;
+});
+function readRecoveryHash(){
+  if(!location.hash||location.hash.length<2) return null;
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('error_code')||h.get('error')) return {err:h.get('error_code')||h.get('error')};
+  if(h.get('type')==='recovery'&&h.get('access_token')&&h.get('refresh_token')) return {at:h.get('access_token'),rt:h.get('refresh_token')};
+  return null;
+}
+function showNewPass(on){
+  $('authForm').style.display=on?'none':''; $('newPassForm').style.display=on?'':'none';
+  if(on){ setMsg(''); setTimeout(()=>$('aNew').focus(),50); }
+}
+async function startRecovery(rec){
+  history.replaceState(null,'',location.pathname+location.search);
+  if(rec.err){ setMsg(/expired|invalid|access_denied/i.test(rec.err)?'El link venció o ya se usó. Pedí otro con "¿Olvidaste tu contraseña?".':'No se pudo usar el link ('+rec.err+'). Pedí otro.','err'); return false; }
+  const {error}=await sb.auth.setSession({access_token:rec.at,refresh_token:rec.rt});
+  if(error){ setMsg('El link venció o ya se usó. Pedí otro con "¿Olvidaste tu contraseña?".','err'); return false; }
+  recovering=true; showNewPass(true); return true;
+}
+$('newPassForm').addEventListener('submit',async ev=>{
+  ev.preventDefault(); const p1=$('aNew').value, p2=$('aNew2').value;
+  if(p1.length<8){ setMsg('Tiene que tener al menos 8 caracteres.','err'); return; }
+  if(p1!==p2){ setMsg('Las dos contraseñas no coinciden.','err'); return; }
+  $('aNewBtn').disabled=true; setMsg('Guardando…');
+  try{
+    const {error}=await sb.auth.updateUser({password:p1});
+    if(error) throw error;
+    recovering=false; $('aNew').value=''; $('aNew2').value=''; showNewPass(false); setMsg('');
+    const {data:{session}}=await sb.auth.getSession(); await onSession(session);
+    toast('Contraseña actualizada');
+  }catch(e){
+    const m=e.message||'';
+    setMsg(/different from the old/i.test(m)?'Tiene que ser distinta de la anterior.':/session|jwt|expired/i.test(m)?'El link venció. Pedí otro con "¿Olvidaste tu contraseña?".':'No se pudo guardar: '+m,'err');
+  }
+  $('aNewBtn').disabled=false;
 });
 async function onSession(sess){
   if(sess&&sess.user){
@@ -864,9 +923,11 @@ async function importData(){
 /* ---------- init ---------- */
 buildBeats(); setBpm(80); tick();
 (async()=>{
-  const {data:{session}}=await sb.auth.getSession(); await onSession(session);
+  const rec=readRecoveryHash();
+  if(!(rec&&await startRecovery(rec))){ const {data:{session}}=await sb.auth.getSession(); await onSession(session); }
   sb.auth.onAuthStateChange((ev,sess)=>{
     setTimeout(()=>{
+      if(recovering) return;
       if(ev==='SIGNED_OUT') onSession(null);
       else if(ev==='SIGNED_IN'&&sess&&(!user||user.id!==sess.user.id)) onSession(sess);
     },0);
