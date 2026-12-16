@@ -248,6 +248,11 @@ nav button.on{color:var(--acc)}
         <div class="small mut" style="margin-bottom:10px">Tus datos se guardan en tu cuenta y se sincronizan entre dispositivos. Copiá una copia de seguridad, o importá el respaldo de la versión anterior pegando su texto (se suma a lo que ya tenés).</div>
         <div class="row"><button class="ghost" style="flex:1" onclick="exportData()">Copiar respaldo</button><button class="ghost" style="flex:1" onclick="openImport()">Importar</button></div>
       </div>
+      <div class="card">
+        <h2>Cuenta</h2>
+        <div class="small mut" style="margin-bottom:10px" id="accEmail"></div>
+        <button class="ghost full" id="bChPass" onclick="openPass()">Cambiar contraseña</button>
+      </div>
     </section>
   </main>
 
@@ -282,6 +287,15 @@ nav button.on{color:var(--acc)}
   <div class="ctl"><button class="danger" id="pDel" onclick="pieceDelete()">Eliminar</button><button class="ghost" onclick="closeM('mPiece')">Cancelar</button><button class="pri" id="pSave" onclick="pieceSave()">Guardar</button></div>
 </div></div>
 
+<div class="modal" id="mPass"><div class="sheet">
+  <h3>Cambiar contraseña</h3>
+  <form id="chPassForm" autocomplete="on">
+    <label for="cpNew">Contraseña nueva (mínimo 8 caracteres)</label><input id="cpNew" type="password" minlength="8" autocomplete="new-password" required>
+    <label for="cpNew2">Repetila</label><input id="cpNew2" type="password" minlength="8" autocomplete="new-password" required>
+    <div class="msg" id="cpMsg"></div>
+    <div class="ctl"><button class="ghost" type="button" onclick="closeM('mPass')">Cancelar</button><button class="pri" id="cpBtn" type="submit">Guardar</button></div>
+  </form>
+</div></div>
 <div class="modal" id="mImport"><div class="sheet">
   <h3>Importar respaldo</h3>
   <label>Pegá aquí el texto del respaldo (se agrega a tus datos actuales)</label><textarea id="impTxt" rows="6"></textarea>
@@ -434,7 +448,7 @@ async function onSession(sess){
   if(sess&&sess.user){
     user=sess.user;
     try{ await loadAll(); }catch(e){ dbErr(e); data={sessions:[],pieces:[],goal:15}; }
-    $('auth').classList.remove('on'); $('app').style.display=''; $('aPass').value=''; render();
+    $('auth').classList.remove('on'); $('app').style.display=''; $('aPass').value=''; $('accEmail').textContent='Ingresaste como '+(user.email||''); render();
   }else{
     user=null; data={sessions:[],pieces:[],goal:15}; timerReset();
     $('app').style.display='none'; $('auth').classList.add('on'); go('home');
@@ -901,6 +915,22 @@ function exportData(){
   try{ navigator.clipboard.writeText(txt).then(()=>toast('Respaldo copiado')).catch(()=>fallbackCopy(txt)); }catch(e){fallbackCopy(txt)}
 }
 function fallbackCopy(txt){ $('impTxt').value=txt; $('mImport').classList.add('on'); toast('Copiá el texto manualmente'); }
+function openPass(){ $('cpNew').value=''; $('cpNew2').value=''; $('cpMsg').textContent=''; $('cpMsg').className='msg'; $('mPass').classList.add('on'); setTimeout(()=>$('cpNew').focus(),50); }
+$('chPassForm').addEventListener('submit',async ev=>{
+  ev.preventDefault(); const p1=$('cpNew').value, p2=$('cpNew2').value, msg=(t,c)=>{$('cpMsg').textContent=t;$('cpMsg').className='msg '+(c||'')};
+  if(p1.length<8) return msg('Tiene que tener al menos 8 caracteres.','err');
+  if(p1!==p2) return msg('Las dos contraseñas no coinciden.','err');
+  $('cpBtn').disabled=true; msg('Guardando…');
+  try{
+    const {error}=await sb.auth.updateUser({password:p1});
+    if(error) throw error;
+    closeM('mPass'); toast('Contraseña actualizada. La próxima vez ingresá con la nueva.');
+  }catch(e){
+    const m=e.message||'';
+    msg(/different from the old/i.test(m)?'Tiene que ser distinta de la anterior.':/reauthenticat/i.test(m)?'Supabase pide confirmar tu identidad para cambiarla. Usá "¿Olvidaste tu contraseña?" desde la pantalla de ingreso.':'No se pudo guardar: '+m,'err');
+  }
+  $('cpBtn').disabled=false;
+});
 function openImport(){ $('impTxt').value=''; $('mImport').classList.add('on'); }
 async function importData(){
   let d;
