@@ -323,6 +323,7 @@ nav button.on{color:var(--acc)}
       <button style="width:44px;font-size:20px" onclick="bpmAdd(1)">+</button>
       <div style="width:84px" id="svFromBox"><div class="small mut" style="text-align:center">Desde compás</div><input id="svFrom" type="number" inputmode="numeric" min="0" value="1"></div>
     </div>
+    <input type="range" id="svBpmR" min="30" max="220" value="80" aria-label="BPM" style="margin:12px 0 4px">
     <div class="row" style="margin-top:8px">
       <button class="ghost" style="width:52px" id="svRew" onclick="svRewind()" title="Volver al inicio">⏮</button>
       <button class="pri" style="flex:1" id="svPlay" onclick="svPlayToggle()">▶ Seguir con metrónomo</button>
@@ -695,9 +696,10 @@ async function saveTempo(){
 
 /* ---------- metrónomo (Web Audio) ---------- */
 let bpm=80, metOn=false, actx=null, nextT=0, beatN=0, metInt=null, metListener=null;
-function setBpm(v){bpm=Math.max(30,Math.min(220,Math.round(v)));$('bpmV').textContent=bpm;$('bpmR').value=bpm;$('svBpm').textContent=bpm}
+function setBpm(v){bpm=Math.max(30,Math.min(220,Math.round(v)));$('bpmV').textContent=bpm;$('bpmR').value=bpm;$('svBpm').textContent=bpm;$('svBpmR').value=bpm}
 function bpmAdd(n){setBpm(bpm+n)}
 $('bpmR').addEventListener('input',e=>setBpm(+e.target.value));
+$('svBpmR').addEventListener('input',e=>setBpm(+e.target.value));
 function sigParts(){const [n,d]=$('sig').value.split('/').map(Number);return {n:n||4,d:d||4}}
 function setSig(n,d){
   const v=n+'/'+d, s=$('sig');
