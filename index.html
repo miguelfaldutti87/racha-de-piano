@@ -117,12 +117,22 @@ nav button.on{color:var(--acc)}
 .sv-paper{background:#fff;border-radius:10px;overflow:hidden}
 #svOsmd{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #svPdf canvas{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;border-radius:6px}
-.sv-bar{border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card)}
-.sv-bar .row{gap:8px}
-.sv-bar button{padding:10px 0}
-.sv-bar input{padding:9px 8px;text-align:center}
-.sv-st{font-size:12px;color:var(--mut);text-align:center;min-height:16px;margin-top:6px}
-.sv-bar .beats{margin:0 0 8px}
+.sv-bar{border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:var(--card)}
+.sv-bar .row{gap:6px}
+.sv-ic{width:38px;height:38px;padding:0;flex:none;font-size:17px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.sv-go{width:46px;font-size:19px}
+.sv-mid{flex:1;min-width:0;text-align:center;line-height:1.15}
+.sv-mid b{font-size:18px}
+.sv-mid .mut{font-size:12px}
+.sv-st{font-size:11px;color:var(--mut);min-height:13px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sv-from{width:52px;flex:none;display:flex;flex-direction:column;align-items:center;margin:0}
+.sv-from span{font-size:10px;color:var(--mut);line-height:1.1}
+.sv-bar .sv-from input{padding:4px 2px;text-align:center;font-size:15px;border-radius:9px}
+.sv-r2{margin-top:4px}
+.sv-bar .beats{margin:0;gap:5px;flex:none}
+.sv-bar .beat{width:8px;height:8px}
+.sv-bar .beat.on{box-shadow:0 0 6px var(--acc)}
+.sv-bar input[type=range]{flex:1;min-width:0;margin:0}
 </style>
 </head>
 <body>
@@ -317,19 +327,15 @@ nav button.on{color:var(--acc)}
     <div class="empty" id="svMsg"></div>
   </div>
   <div class="sv-bar" id="svBar" style="display:none">
-    <div class="beats" id="svBeats"></div>
     <div class="row">
-      <button style="width:44px;font-size:20px" onclick="bpmAdd(-1)">−</button>
-      <div style="flex:1;text-align:center"><b id="svBpm" style="font-size:22px">80</b> <span class="small mut">BPM</span><div class="small mut" id="svSig"></div></div>
-      <button style="width:44px;font-size:20px" onclick="bpmAdd(1)">+</button>
-      <div style="width:84px" id="svFromBox"><div class="small mut" style="text-align:center">Desde compás</div><input id="svFrom" type="number" inputmode="numeric" min="0" value="1"></div>
+      <button class="ghost sv-ic" id="svRew" onclick="svRewind()" title="Volver al inicio" aria-label="Volver al inicio">⏮</button>
+      <button class="pri sv-ic sv-go" id="svPlay" onclick="svPlayToggle()">▶</button>
+      <button class="sv-ic" onclick="bpmAdd(-1)" aria-label="Bajar BPM">−</button>
+      <div class="sv-mid"><div><b id="svBpm">80</b> <span class="mut">BPM</span> <span class="mut" id="svSig"></span></div><div class="sv-st" id="svSt"></div></div>
+      <button class="sv-ic" onclick="bpmAdd(1)" aria-label="Subir BPM">+</button>
+      <label class="sv-from" id="svFromBox"><span>desde</span><input id="svFrom" type="number" inputmode="numeric" min="0" value="1" aria-label="Desde compás"></label>
     </div>
-    <input type="range" id="svBpmR" min="30" max="220" value="80" aria-label="BPM" style="margin:12px 0 4px">
-    <div class="row" style="margin-top:8px">
-      <button class="ghost" style="width:52px" id="svRew" onclick="svRewind()" title="Volver al inicio">⏮</button>
-      <button class="pri" style="flex:1" id="svPlay" onclick="svPlayToggle()">▶ Seguir con metrónomo</button>
-    </div>
-    <div class="sv-st" id="svSt"></div>
+    <div class="row sv-r2"><div class="beats" id="svBeats"></div><input type="range" id="svBpmR" min="30" max="220" value="80" aria-label="BPM"></div>
   </div>
 </div>
 
@@ -836,7 +842,7 @@ async function svLoadXml(blob,p,gen){
   if(p.bpm) setBpm(p.bpm); else if(o.Sheet.HasBPMInfo&&o.Sheet.DefaultStartTempoInBpm) setBpm(o.Sheet.DefaultStartTempoInBpm);
   $('svFrom').value=sm.length?sm[0].MeasureNumber:1; $('svFrom').min=sm.length?sm[0].MeasureNumber:0;
   if(SV.zoom!==1) svRenderXml(); else svScroll(true);
-  svSt('Tocá un compás para empezar desde ahí. Antes de empezar suena un compás de entrada.');
+  svSt('Tocá un compás para empezar ahí');
 }
 function svRenderXml(){
   const o=SV.osmd; if(!o) return;
@@ -886,10 +892,10 @@ $('svOsmd').addEventListener('click',e=>{
   $('svFrom').value=SV.osmd.Sheet.SourceMeasures[k].MeasureNumber;
   const i=svMeasureStartIdx(), n=SV.osmd.Sheet.SourceMeasures[SV.entries[i].m].MeasureNumber;
   if(was){ svPlay(); return; }
-  svGoto(i); svSt('Arranca desde el compás '+n+'. Tocá Seguir.');
+  svGoto(i); svSt('Desde el compás '+n+'. Tocá ▶');
 });
 function svRewind(){ if(!SV.osmd) return; if(SV.playing) svStop(); $('svFrom').value=SV.osmd.Sheet.SourceMeasures[0].MeasureNumber; svGoto(0); svSt(''); }
-function svPlayLabel(){ $('svPlay').textContent=SV.kind==='pdf'?(metOn?'⏹ Detener metrónomo':'▶ Metrónomo'):(SV.playing?'⏸ Detener':'▶ Seguir con metrónomo'); }
+function svPlayLabel(){ const on=SV.kind==='pdf'?metOn:SV.playing, b=$('svPlay'), t=SV.kind==='pdf'?(on?'Detener metrónomo':'Metrónomo'):(on?'Detener':'Seguir con metrónomo'); b.textContent=on?(SV.kind==='pdf'?'⏹':'⏸'):'▶'; b.title=t; b.setAttribute('aria-label',t); }
 function svPlayToggle(){
   if(SV.kind==='pdf'){ metToggle(); svPlayLabel(); return; }
   if(SV.playing) svStop(); else svPlay();
