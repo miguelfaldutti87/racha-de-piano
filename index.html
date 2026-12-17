@@ -115,6 +115,7 @@ nav button.on{color:var(--acc)}
 .sv-top button{padding:8px 12px;font-size:14px}
 .sv-body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px;position:relative}
 .sv-paper{background:#fff;border-radius:10px;overflow:hidden}
+#svOsmd{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #svPdf canvas{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;border-radius:6px}
 .sv-bar{border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card)}
 .sv-bar .row{gap:8px}
@@ -835,7 +836,7 @@ async function svLoadXml(blob,p,gen){
   if(p.bpm) setBpm(p.bpm); else if(o.Sheet.HasBPMInfo&&o.Sheet.DefaultStartTempoInBpm) setBpm(o.Sheet.DefaultStartTempoInBpm);
   $('svFrom').value=sm.length?sm[0].MeasureNumber:1; $('svFrom').min=sm.length?sm[0].MeasureNumber:0;
   if(SV.zoom!==1) svRenderXml(); else svScroll(true);
-  svSt('Elegí el tempo y tocá Seguir. Antes de empezar suena un compás de entrada.');
+  svSt('Tocá un compás para empezar desde ahí. Antes de empezar suena un compás de entrada.');
 }
 function svRenderXml(){
   const o=SV.osmd; if(!o) return;
@@ -865,6 +866,28 @@ function svMeasureStartIdx(){
   $('svFrom').value=sm[SV.entries[i].m].MeasureNumber;
   return i;
 }
+/* Tocar un compás de la partitura: el seguimiento arranca desde ahí (si está sonando, vuelve a entrar desde ese compás) */
+function svMeasureAt(clientX,clientY){
+  const o=SV.osmd, gs=o&&o.GraphicSheet; if(!gs||!gs.MeasureList) return -1;
+  let p; try{ const s=gs.domToSvg({x:clientX,y:clientY}); p={x:s.x/10,y:s.y/10}; }catch(e){ return -1; }
+  const sm=o.Sheet.SourceMeasures; let best=-1, bd=Infinity;
+  for(const row of gs.MeasureList) for(const gm of (row||[])){
+    const b=gm&&gm.PositionAndShape; if(!b||!gm.parentSourceMeasure) continue;
+    const a=b.AbsolutePosition, l=a.x+b.BorderLeft, r=a.x+b.BorderRight, t=a.y+b.BorderTop, bo=a.y+b.BorderBottom;
+    const d=2*Math.max(0,l-p.x,p.x-r)+Math.max(0,t-p.y,p.y-bo);
+    if(d<bd){ const k=sm.indexOf(gm.parentSourceMeasure); if(k>=0){ bd=d; best=k; } }
+  }
+  return bd<=6?best:-1;   // lejos de todo compás (título, márgenes): no hace nada
+}
+$('svOsmd').addEventListener('click',e=>{
+  if(SV.kind==='pdf'||!SV.osmd||!SV.entries.length) return;
+  const k=svMeasureAt(e.clientX,e.clientY); if(k<0) return;
+  const was=SV.playing; if(was) svStop();
+  $('svFrom').value=SV.osmd.Sheet.SourceMeasures[k].MeasureNumber;
+  const i=svMeasureStartIdx(), n=SV.osmd.Sheet.SourceMeasures[SV.entries[i].m].MeasureNumber;
+  if(was){ svPlay(); return; }
+  svGoto(i); svSt('Arranca desde el compás '+n+'. Tocá Seguir.');
+});
 function svRewind(){ if(!SV.osmd) return; if(SV.playing) svStop(); $('svFrom').value=SV.osmd.Sheet.SourceMeasures[0].MeasureNumber; svGoto(0); svSt(''); }
 function svPlayLabel(){ $('svPlay').textContent=SV.kind==='pdf'?(metOn?'⏹ Detener metrónomo':'▶ Metrónomo'):(SV.playing?'⏸ Detener':'▶ Seguir con metrónomo'); }
 function svPlayToggle(){
